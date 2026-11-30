@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة متابعة الحضور والغياب</title>
+<style>
+body{font-family:Tahoma,Arial;background:#edf4fa;color:#17466e;margin:0}
+header{background:#17466e;color:white;text-align:center;padding:25px}
+main{max-width:1200px;margin:20px auto;padding:20px;background:white;border-radius:12px}
+input,select,button{padding:12px;margin:5px;border:1px solid #ccc;border-radius:6px}
+button{background:#17466e;color:white;cursor:pointer}
+table{width:100%;border-collapse:collapse;margin-top:20px}
+th,td{border:1px solid #ccc;padding:10px;text-align:center}
+th{background:#17466e;color:white}
+footer{text-align:center;padding:25px;line-height:2}
+@media print{.controls{display:none}}
+</style>
+</head>
+<body>
+<header>
+<h2>مدرسة ريحانة بنت زيد للتعليم الأساسي (5-9)</h2>
+<h3>لوحة متابعة الحضور والغياب</h3>
+</header>
+<main>
+<div class="controls">
+<h3>دخول مدخلة البيانات</h3>
+<input id="email" type="email" placeholder="البريد الإلكتروني">
+<input id="password" type="password" placeholder="كلمة المرور">
+<button id="login">دخول</button>
+<button id="logout">خروج</button>
+<hr>
+<input type="date" id="date">
+<select id="grade">
+<option value="">جميع الصفوف</option>
+<option>5</option>
+<option>6</option>
+<option>7</option>
+<option>8</option>
+<option>9</option>
+</select>
+<button id="load">عرض السجلات</button>
+<button onclick="window.print()">طباعة التقرير</button>
+<button id="export">تحميل Excel (CSV)</button>
+</div>
+<p id="status"></p>
+<h3 id="summary"></h3>
+<div style="overflow-x:auto">
+<table id="report">
+<thead>
+<tr>
+<th>الصف</th>
+<th>الشعبة</th>
+<th>المقيدات</th>
+<th>الحاضرات</th>
+<th>الغائبات</th>
+<th>أسماء الغائبات</th>
+<th>المعلمة</th>
+<th>الملاحظات</th>
+<th>الحالة</th>
+</tr>
+</thead>
+<tbody id="rows"></tbody>
+</table>
+</div>
+</main>
+<footer>
+مديرة المدرسة: موزة العمري<br>
+مساعدة المديرة: منى الوشاحي<br>
+إعداد: أ. أحلام الرئيسي<br>
+إشراف: م. خديجة الغيثي<br>
+العام الدراسي 2026 / 2027
+</footer>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getFirestore,collection,query,where,getDocs} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const app=initializeApp({
+apiKey:"AIzaSyBI580xlxA6Ks_yfL8M5f7SnWMpx3kphbs",
+authDomain:"rayhana-attendance.firebaseapp.com",
+projectId:"rayhana-attendance"
+});
+
+const auth=getAuth(app);
+const db=getFirestore(app);
+const $=id=>document.getElementById(id);
+
+const counts={
+5:[33,32,34,32],
+6:[33,32,33,34],
+7:[29,32,28,29],
+8:[34,32,31,33],
+9:[29,30,30,30]
+};
+
+$("date").value=new Intl.DateTimeFormat("en-CA",{
+timeZone:"Asia/Muscat",
+year:"numeric",month:"2-digit",day:"2-digit"
+}).format(new Date());
+
+function clearReport(){
+$("rows").replaceChildren();
+$("summary").textContent="";
+}
+
+$("login").onclick=async()=>{
+try{
+await signInWithEmailAndPassword(auth,$("email").value,$("password").value);
+$("password").value="";
+await load();
+}catch(e){
+$("status").textContent="تعذر تسجيل الدخول";
+}
+};
+
+$("logout").onclick=()=>signOut(auth);
+
+onAuthStateChanged(auth,user=>{
+clearReport();
+$("status").textContent=user?"تم تسجيل الدخول":"يرجى تسجيل الدخول";
+});
+
+async function load(){
+clearReport();
+if(!auth.currentUser){
+$("status").textContent="يرجى تسجيل الدخول";
+return;
+}
+try{
+const snap=await getDocs(query(
+collection(db,"attendance"),
+where("date","==",$("date").value)
+));
+const records=new Map();
+snap.forEach(d=>{
+const r=d.data();
+records.set(r.grade+"/"+r.section,r);
+});
+let total=0,present=0,absent=0,done=0,expected=0;
+for(const g of Object.keys(counts)){
+if($("grade").value && $("grade").value!==g)continue;
+counts[g].forEach((n,i)=>{
+expected++;
+const r=records.get(g+"/"+(i+1));
+const tr=document.createElement("tr");
+const values=[
+g,i+1,r?r.total:n,
+r?r.present:"—",
+r?r.absent:"—",
+r?(Array.isArray(r.names)?r.names.join("، "):r.names||"—"):"—",
+r?r.teacher:"—",
+r?r.notes:"—",
+r?"تم التسجيل":"لم تسجل"
+];
+values.forEach(v=>{
+const td=document.createElement("td");
+td.textContent=v??"—";
+tr.append(td);
+});
+$("rows").append(tr);
+if(r){
+done++;
+total+=Number(r.total);
+present+=Number(r.present);
+absent+=Number(r.absent);
+}
+});
+}
+$("summary").textContent=
+`الشعب المسجلة: ${done} من ${expected} | المقيدات في الشعب المسجلة: ${total} | الحاضرات: ${present} | الغائبات: ${absent}`;
+$("status").textContent="تم عرض السجلات";
+}catch(e){
+$("status").textContent="تعذر العرض: تحقق من صلاحية مدخلة البيانات";
+}
+}
+
+$("load").onclick=load;
+$("grade").onchange=load;
+$("date").onchange=load;
+
+$("export").onclick=()=>{
+if(!$("rows").children.length)return;
+const csv=Array.from(document.querySelectorAll("#report tr")).map(tr=>
+Array.from(tr.cells).map(td=>{
+let s=td.textContent;
+if(/^[\s]*[=+\-@]/.test(s))s="'"+s;
+return '"'+s.replace(/"/g,'""')+'"';
+}).join(",")).join("\r\n");
+const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
+const a=document.createElement("a");
+a.href=url;
+a.download="attendance-"+$("date").value+".csv";
+a.click();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+</script>
+</body>
+</html>
