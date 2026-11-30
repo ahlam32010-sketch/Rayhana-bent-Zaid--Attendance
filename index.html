@@ -1,28 +1,320 @@
-const counts = {
- "5/1": 33,
- "5/2": 32,
- "5/3": 34,
- "5/4": 32,
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نظام الحضور والغياب</title>
 
- "6/1": 33,
- "6/2": 32,
- "6/3": 33,
- "6/4": 34,
+<style>
+*{box-sizing:border-box}
+body{
+font-family:Tahoma,Arial,sans-serif;
+background:#edf4fa;
+margin:0;
+color:#17466e;
+}
+header{
+background:linear-gradient(135deg,#123c65,#287bb5);
+color:white;
+text-align:center;
+padding:30px 15px;
+}
+main{
+max-width:900px;
+margin:25px auto;
+padding:25px;
+background:white;
+border-radius:16px;
+box-shadow:0 4px 15px #0001;
+}
+label{
+display:block;
+margin-top:18px;
+font-weight:bold;
+}
+input,select,textarea{
+width:100%;
+padding:13px;
+margin-top:8px;
+border:1px solid #aac4dc;
+border-radius:8px;
+font:inherit;
+color:#17466e;
+}
+input[readonly]{
+background:#e8f1fa;
+font-weight:bold;
+}
+.stats{
+display:flex;
+gap:10px;
+margin:20px 0;
+}
+.stat{
+flex:1;
+background:#eaf3ff;
+padding:18px 5px;
+text-align:center;
+border-radius:12px;
+}
+.stat strong{
+display:block;
+font-size:30px;
+margin-top:10px;
+}
+button{
+background:#17466e;
+color:white;
+border:0;
+padding:15px;
+border-radius:8px;
+width:100%;
+margin-top:12px;
+font:inherit;
+cursor:pointer;
+}
+button:hover{
+background:#287bb5;
+}
+footer{
+background:#17466e;
+color:white;
+text-align:center;
+padding:25px;
+line-height:2.2;
+}
+.school{
+text-align:center;
+background:#eaf3ff;
+padding:15px;
+border-radius:10px;
+font-weight:bold;
+}
+.notice{
+font-size:13px;
+color:#526779;
+}
+#rate{
+text-align:center;
+font-size:20px;
+font-weight:bold;
+}
+@media print{
+button,.notice{display:none}
+}
+</style>
+</head>
 
- "7/1": 29,
- "7/2": 32,
- "7/3": 28,
- "7/4": 29,
+<body>
 
- "8/1": 34,
- "8/2": 32,
- "8/3": 31,
- "8/4": 33,
+<header>
+<h2>مدرسة ريحانة بنت زيد للتعليم الأساسي (5-9)</h2>
+<h1>نظام الحضور والغياب الإلكتروني</h1>
+<p>نحو إدارة مدرسية رقمية متكاملة</p>
+</header>
 
- "9/1": 29,
- "9/2": 30,
- "9/3": 30,
- "9/4": 30
+<main>
+
+<div class="school">
+إجمالي الطالبات المقيدات: 630 طالبة
+<br>
+عدد الشعب الدراسية: 20 شعبة
+</div>
+
+<label>التاريخ</label>
+<input type="date" id="date" required>
+
+<p id="day"></p>
+
+<label>الصف والشعبة</label>
+<select id="grade"></select>
+
+<label>عدد الطالبات المقيدات</label>
+<input type="number" id="total" readonly>
+
+<label>أسماء الطالبات الغائبات</label>
+<textarea id="names" rows="5"
+placeholder="اكتبي اسمًا افتراضيًا في كل سطر"></textarea>
+
+<p class="notice">
+يرجى استخدام أسماء افتراضية فقط إلى حين تأمين النظام واعتماده من المدرسة.
+</p>
+
+<div class="stats">
+
+<div class="stat">
+المقيدات
+<strong id="registered">0</strong>
+</div>
+
+<div class="stat">
+الحاضرات
+<strong id="present" style="color:green">0</strong>
+</div>
+
+<div class="stat">
+الغائبات
+<strong id="absent" style="color:#c0392b">0</strong>
+</div>
+
+</div>
+
+<p id="rate"></p>
+<p id="status" role="status"></p>
+
+<button onclick="copyReport()">
+نسخ تقرير الحضور والغياب
+</button>
+
+<button onclick="printReport()">
+طباعة التقرير / حفظ PDF
+</button>
+
+</main>
+
+<footer>
+<div>مديرة المدرسة: موزة العمري</div>
+<div>مساعدة المديرة: منى الوشاحي</div>
+<div>إعداد: أ. أحلام الرئيسي</div>
+<div>إشراف: م. خديجة الغيثي</div>
+</footer>
+
+<script>
+
+const counts = Object.freeze({
+"5/1":33,
+"5/2":32,
+"5/3":34,
+"5/4":32,
+
+"6/1":33,
+"6/2":32,
+"6/3":33,
+"6/4":34,
+
+"7/1":29,
+"7/2":32,
+"7/3":28,
+"7/4":29,
+
+"8/1":34,
+"8/2":32,
+"8/3":31,
+"8/4":33,
+
+"9/1":29,
+"9/2":30,
+"9/3":30,
+"9/4":30
+});
+
+const el=id=>document.getElementById(id);
+
+for(const key in counts){
+const option=document.createElement("option");
+option.value=key;
+option.textContent=key;
+el("grade").appendChild(option);
+}
+
+const now=new Date();
+
+el("date").value=
+now.getFullYear()+"-"+
+String(now.getMonth()+1).padStart(2,"0")+"-"+
+String(now.getDate()).padStart(2,"0");
+
+function calculate(){
+
+const total=counts[el("grade").value];
+
+const names=[...new Set(
+el("names").value
+.split("\n")
+.map(x=>x.trim())
+.filter(Boolean)
+)];
+
+const absent=names.length;
+const present=total-absent;
+const valid=absent<=total;
+
+el("total").value=total;
+el("registered").textContent=total;
+el("present").textContent=valid?present:"—";
+el("absent").textContent=absent;
+
+el("rate").textContent=valid?
+"نسبة الحضور: "+
+(present/total*100).toFixed(1)+"%":
+"يرجى مراجعة عدد الغائبات";
+
+const date=el("date").value;
+
+el("day").textContent=date?
+new Date(date+"T12:00:00")
+.toLocaleDateString("ar-OM",{
+weekday:"long",
+day:"numeric",
+month:"long",
+year:"numeric"
+}):"";
+
+return {total,absent,present,names,valid,date};
+}
+
+el("names").oninput=calculate;
+el("date").onchange=calculate;
+
+el("grade").onchange=()=>{
+el("names").value="";
+el("status").textContent="";
+calculate();
 };
 
-const el = id => document.getElementById(id);
+async function copyReport(){
+
+const r=calculate();
+
+if(!r.valid||!r.date){
+alert("يرجى مراجعة البيانات");
+return;
+}
+
+const report=[
+"مدرسة ريحانة بنت زيد للتعليم الأساسي",
+"تقرير الحضور والغياب - بيانات افتراضية",
+"التاريخ: "+r.date,
+"اليوم: "+el("day").textContent,
+"الصف: "+el("grade").value,
+"المقيدات: "+r.total,
+"الحاضرات: "+r.present,
+"الغائبات: "+r.absent,
+"نسبة الحضور: "+
+(r.present/r.total*100).toFixed(1)+"%",
+"أسماء الغائبات:",
+r.names.join("\n")||"لا يوجد غياب"
+].join("\n");
+
+try{
+await navigator.clipboard.writeText(report);
+el("status").textContent="تم نسخ التقرير بنجاح";
+}catch{
+el("status").textContent="تعذر النسخ، استخدمي الطباعة";
+}
+}
+
+function printReport(){
+const r=calculate();
+if(!r.valid||!r.date){
+alert("يرجى مراجعة البيانات");
+return;
+}
+window.print();
+}
+
+calculate();
+
+</script>
+</body>
+</html>
