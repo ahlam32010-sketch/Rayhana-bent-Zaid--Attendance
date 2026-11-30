@@ -2,7 +2,9 @@
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,signInAnonymously} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {getFirestore,doc,setDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-const app=initializeApp({apiKey:"AIzaSyBI580xlxA6Ks_yfL8M5f7SnWMpx3kphbs",authDomain:"rayhana-attendance.firebaseapp.com",projectId:"rayhana-attendance",storageBucket:"rayhana-attendance.firebasestorage.app",messagingSenderId:"925508371640",appId:"1:925508371640:web:e57ef47349c9a1c17ae04d"});
+const teacherApp = initializeApp(app.options, "teacher");
+const auth = getAuth(teacherApp);
+const db = getFirestore(teacherApp);({apiKey:"AIzaSyBI580xlxA6Ks_yfL8M5f7SnWMpx3kphbs",authDomain:"rayhana-attendance.firebaseapp.com",projectId:"rayhana-attendance",storageBucket:"rayhana-attendance.firebasestorage.app",messagingSenderId:"925508371640",appId:"1:925508371640:web:e57ef47349c9a1c17ae04d"});
 const auth=getAuth(app),db=getFirestore(app);
 let user=null;
 signInAnonymously(auth).then(c=>{user=c.user;document.getElementById("connection").textContent="تم الاتصال. يلزم اعتماد المتصفح للحفظ.";document.getElementById("uid").textContent=user.uid;}).catch(e=>{document.getElementById("connection").textContent="تعذر الاتصال: "+e.code;});
