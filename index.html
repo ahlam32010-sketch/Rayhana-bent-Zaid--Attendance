@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نظام الحضور والغياب</title>
+<style>
+*{box-sizing:border-box}
+body{
+font-family:Tahoma,Arial,sans-serif;
+background:#eef4fa;
+margin:0;
+color:#17466e;
+}
+header{
+background:#17466e;
+color:white;
+text-align:center;
+padding:25px 15px;
+}
+main{
+max-width:850px;
+margin:20px auto;
+padding:20px;
+background:white;
+border-radius:15px;
+box-shadow:0 4px 15px #0001;
+}
+label{
+display:block;
+margin-top:15px;
+font-weight:bold;
+}
+input,select,textarea{
+width:100%;
+padding:12px;
+margin-top:8px;
+border:1px solid #aac4dc;
+border-radius:8px;
+font:inherit;
+}
+.stats{
+display:flex;
+gap:10px;
+margin:20px 0;
+}
+.stat{
+flex:1;
+background:#eaf3ff;
+padding:15px 5px;
+text-align:center;
+border-radius:10px;
+}
+.stat strong{
+display:block;
+font-size:28px;
+margin-top:10px;
+}
+button{
+background:#17466e;
+color:white;
+border:0;
+padding:14px;
+border-radius:8px;
+width:100%;
+margin-top:12px;
+font:inherit;
+cursor:pointer;
+}
+footer{
+text-align:center;
+padding:20px;
+line-height:2;
+}
+.notice{
+background:#fff5df;
+padding:12px;
+border-radius:8px;
+}
+@media print{
+button,.notice{display:none}
+}
+</style>
+</head>
+<body>
+
+<header>
+<h2>مدرسة ريحانة بنت زيد للتعليم الأساسي (5-9)</h2>
+<h1>نظام الحضور والغياب</h1>
+<p>نحو إدارة مدرسية رقمية متكاملة</p>
+</header>
+
+<main>
+
+<p class="notice">
+نسخة تجريبية - يرجى استخدام بيانات وأسماء افتراضية فقط.
+</p>
+
+<label>التاريخ</label>
+<input type="date" id="date" required>
+
+<p id="day"></p>
+
+<label>الصف والشعبة</label>
+<select id="grade"></select>
+
+<label>عدد الطالبات المقيدات</label>
+<input type="number" id="total" readonly>
+
+<label>أسماء الغائبات الافتراضية
+(كل اسم في سطر مستقل)</label>
+<textarea id="names" rows="5"
+placeholder="طالبة 1"></textarea>
+
+<div class="stats">
+<div class="stat">
+المقيدات
+<strong id="registered">0</strong>
+</div>
+
+<div class="stat">
+الحاضرات
+<strong id="present" style="color:green">0</strong>
+</div>
+
+<div class="stat">
+الغائبات
+<strong id="absent" style="color:#c0392b">0</strong>
+</div>
+</div>
+
+<p id="rate"></p>
+<p id="status" role="status"></p>
+
+<button onclick="copyReport()">
+نسخ التقرير اليومي
+</button>
+
+<button onclick="printReport()">
+طباعة التقرير / حفظ PDF
+</button>
+
+</main>
+
+<footer>
+إعداد: أ. أحلام الرئيسي
+<br>
+إشراف: م. خديجة الغيثي
+</footer>
+
+<script>
+const counts = {};
+const el = id => document.getElementById(id);
+
+for(let g=5;g<=9;g++){
+ for(let s=1;s<=4;s++){
+  counts[g+"/"+s]=30;
+ }
+}
+
+for(const key in counts){
+ const option=document.createElement("option");
+ option.value=key;
+ option.textContent=key;
+ el("grade").appendChild(option);
+}
+
+const now=new Date();
+el("date").value=
+now.getFullYear()+"-"+
+String(now.getMonth()+1).padStart(2,"0")+"-"+
+String(now.getDate()).padStart(2,"0");
+
+function calculate(){
+ const total=counts[el("grade").value];
+ const names=el("names").value
+ .split("\n")
+ .map(x=>x.trim())
+ .filter(Boolean);
+
+ const absent=names.length;
+ const valid=absent<=total;
+ const present=total-absent;
+
+ el("total").value=total;
+ el("registered").textContent=total;
+ el("present").textContent=valid?present:"—";
+ el("absent").textContent=absent;
+
+ el("rate").textContent=valid?
+ "نسبة الحضور: "+
+ (present/total*100).toFixed(1)+"%":
+ "عدد الغائبات أكبر من عدد المقيدات";
+
+ const date=el("date").value;
+ el("day").textContent=date?
+ new Date(date+"T12:00:00")
+ .toLocaleDateString("ar-OM",{
+ weekday:"long",day:"numeric",
+ month:"long",year:"numeric"
+ }):"";
+
+ return {total,absent,present,names,valid,date};
+}
+
+el("names").oninput=calculate;
+el("date").onchange=calculate;
+el("grade").onchange=()=>{
+ el("names").value="";
+ el("status").textContent="";
+ calculate();
+};
+
+async function copyReport(){
+ const r=calculate();
+ if(!r.valid||!r.date){
+ alert("يرجى مراجعة البيانات");
+ return;
+ }
+ const report=[
+ "تقرير الحضور والغياب - تجريبي",
+ "التاريخ: "+r.date,
+ "الصف: "+el("grade").value,
+ "المقيدات: "+r.total,
+ "الحاضرات: "+r.present,
+ "الغائبات: "+r.absent,
+ "الأسماء الافتراضية:",
+ r.names.join("\n")||"لا يوجد غياب"
+ ].join("\n");
+ try{
+ await navigator.clipboard.writeText(report);
+ el("status").textContent="تم نسخ التقرير";
+ }catch{
+ el("status").textContent="تعذر النسخ، استخدمي الطباعة.";
+ }
+}
+
+function printReport(){
+ const r=calculate();
+ if(!r.valid||!r.date){
+ alert("يرجى مراجعة البيانات");
+ return;
+ }
+ window.print();
+}
+
+calculate();
+</script>
+
+</body>
+</html>
